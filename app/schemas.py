@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Optional, List
 from pydantic import BaseModel, EmailStr, field_validator
-from app.models import TipoLabor
+from app.models import TipoLabor, TipoCliente, EstadoOportunidad, EstadoPedido, TipoActividad
 
 
 # ──────────────────────────────────────────────
@@ -241,3 +241,238 @@ class RecomendacionOut(RecomendacionBase):
 # Resolver forward references
 ProductorDetalle.model_rebuild()
 PredioDetalle.model_rebuild()
+
+
+# ══════════════════════════════════════════════════════════════
+#  CRM - GESTIÓN DE VENTAS
+# ══════════════════════════════════════════════════════════════
+
+# ──────────────────────────────────────────────
+# CLIENTE
+# ──────────────────────────────────────────────
+
+class ClienteBase(BaseModel):
+    razon_social: str
+    nombre_contacto: Optional[str] = None
+    tipo_cliente: TipoCliente = TipoCliente.importador
+    pais: Optional[str] = None
+    ciudad: Optional[str] = None
+    email: Optional[str] = None
+    telefono: Optional[str] = None
+    rut_tax_id: Optional[str] = None
+    moneda: Optional[str] = "USD"
+    notas: Optional[str] = None
+    activo: Optional[int] = 1
+
+
+class ClienteCreate(ClienteBase):
+    pass
+
+
+class ClienteUpdate(BaseModel):
+    razon_social: Optional[str] = None
+    nombre_contacto: Optional[str] = None
+    tipo_cliente: Optional[TipoCliente] = None
+    pais: Optional[str] = None
+    ciudad: Optional[str] = None
+    email: Optional[str] = None
+    telefono: Optional[str] = None
+    rut_tax_id: Optional[str] = None
+    moneda: Optional[str] = None
+    notas: Optional[str] = None
+    activo: Optional[int] = None
+
+
+class ClienteOut(ClienteBase):
+    id: int
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ClienteDetalle(ClienteOut):
+    oportunidades: List["OportunidadVentaOut"] = []
+    pedidos: List["PedidoOut"] = []
+    actividades: List["ActividadVentaOut"] = []
+
+
+# ──────────────────────────────────────────────
+# OPORTUNIDAD DE VENTA
+# ──────────────────────────────────────────────
+
+class OportunidadVentaBase(BaseModel):
+    titulo: str
+    especie: Optional[str] = None
+    variedad: Optional[str] = None
+    temporada: Optional[str] = None
+    volumen_estimado_kg: Optional[float] = None
+    precio_estimado_usd: Optional[float] = None
+    valor_total_estimado: Optional[float] = None
+    estado: EstadoOportunidad = EstadoOportunidad.prospecto
+    fecha_inicio: date
+    fecha_cierre_estimada: Optional[date] = None
+    probabilidad_pct: Optional[int] = 50
+    responsable: Optional[str] = None
+    notas: Optional[str] = None
+    motivo_perdida: Optional[str] = None
+
+
+class OportunidadVentaCreate(OportunidadVentaBase):
+    cliente_id: int
+
+
+class OportunidadVentaUpdate(BaseModel):
+    titulo: Optional[str] = None
+    especie: Optional[str] = None
+    variedad: Optional[str] = None
+    temporada: Optional[str] = None
+    volumen_estimado_kg: Optional[float] = None
+    precio_estimado_usd: Optional[float] = None
+    valor_total_estimado: Optional[float] = None
+    estado: Optional[EstadoOportunidad] = None
+    fecha_inicio: Optional[date] = None
+    fecha_cierre_estimada: Optional[date] = None
+    probabilidad_pct: Optional[int] = None
+    responsable: Optional[str] = None
+    notas: Optional[str] = None
+    motivo_perdida: Optional[str] = None
+
+
+class OportunidadVentaOut(OportunidadVentaBase):
+    id: int
+    cliente_id: int
+    cliente: Optional[ClienteOut] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ──────────────────────────────────────────────
+# DETALLE DE PEDIDO
+# ──────────────────────────────────────────────
+
+class DetallePedidoBase(BaseModel):
+    especie: str
+    variedad: Optional[str] = None
+    calibre: Optional[str] = None
+    cantidad_cajas: Optional[int] = None
+    peso_neto_kg: Optional[float] = None
+    precio_unitario: Optional[float] = None
+    unidad_precio: Optional[str] = "kg"
+    subtotal: Optional[float] = None
+    notas: Optional[str] = None
+
+
+class DetallePedidoCreate(DetallePedidoBase):
+    pass
+
+
+class DetallePedidoUpdate(BaseModel):
+    especie: Optional[str] = None
+    variedad: Optional[str] = None
+    calibre: Optional[str] = None
+    cantidad_cajas: Optional[int] = None
+    peso_neto_kg: Optional[float] = None
+    precio_unitario: Optional[float] = None
+    unidad_precio: Optional[str] = None
+    subtotal: Optional[float] = None
+    notas: Optional[str] = None
+
+
+class DetallePedidoOut(DetallePedidoBase):
+    id: int
+    pedido_id: int
+
+    model_config = {"from_attributes": True}
+
+
+# ──────────────────────────────────────────────
+# PEDIDO
+# ──────────────────────────────────────────────
+
+class PedidoBase(BaseModel):
+    numero_pedido: str
+    estado: EstadoPedido = EstadoPedido.borrador
+    fecha_pedido: date
+    fecha_entrega_estimada: Optional[date] = None
+    fecha_entrega_real: Optional[date] = None
+    incoterm: Optional[str] = None
+    puerto_destino: Optional[str] = None
+    moneda: Optional[str] = "USD"
+    descuento_pct: Optional[float] = 0.0
+    notas: Optional[str] = None
+    responsable: Optional[str] = None
+
+
+class PedidoCreate(PedidoBase):
+    cliente_id: int
+    oportunidad_id: Optional[int] = None
+    detalles: Optional[List[DetallePedidoCreate]] = []
+
+
+class PedidoUpdate(BaseModel):
+    estado: Optional[EstadoPedido] = None
+    fecha_entrega_estimada: Optional[date] = None
+    fecha_entrega_real: Optional[date] = None
+    incoterm: Optional[str] = None
+    puerto_destino: Optional[str] = None
+    moneda: Optional[str] = None
+    descuento_pct: Optional[float] = None
+    notas: Optional[str] = None
+    responsable: Optional[str] = None
+
+
+class PedidoOut(PedidoBase):
+    id: int
+    cliente_id: int
+    oportunidad_id: Optional[int] = None
+    cliente: Optional[ClienteOut] = None
+    detalles: List[DetallePedidoOut] = []
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# ──────────────────────────────────────────────
+# ACTIVIDAD DE VENTA
+# ──────────────────────────────────────────────
+
+class ActividadVentaBase(BaseModel):
+    tipo_actividad: TipoActividad
+    fecha: date
+    asunto: str
+    descripcion: Optional[str] = None
+    resultado: Optional[str] = None
+    proximo_paso: Optional[str] = None
+    fecha_proximo_paso: Optional[date] = None
+    responsable: Optional[str] = None
+
+
+class ActividadVentaCreate(ActividadVentaBase):
+    cliente_id: int
+    oportunidad_id: Optional[int] = None
+
+
+class ActividadVentaUpdate(BaseModel):
+    tipo_actividad: Optional[TipoActividad] = None
+    fecha: Optional[date] = None
+    asunto: Optional[str] = None
+    descripcion: Optional[str] = None
+    resultado: Optional[str] = None
+    proximo_paso: Optional[str] = None
+    fecha_proximo_paso: Optional[date] = None
+    responsable: Optional[str] = None
+
+
+class ActividadVentaOut(ActividadVentaBase):
+    id: int
+    cliente_id: int
+    oportunidad_id: Optional[int] = None
+    cliente: Optional[ClienteOut] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+# Resolver forward references CRM
+ClienteDetalle.model_rebuild()

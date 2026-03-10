@@ -127,3 +127,158 @@ class Recomendacion(Base):
 
     predio = relationship("Predio", back_populates="recomendaciones")
     producto = relationship("ProductoFitosanitario", back_populates="recomendaciones")
+
+
+# ══════════════════════════════════════════════════════════════
+#  CRM - GESTIÓN DE VENTAS
+# ══════════════════════════════════════════════════════════════
+
+class TipoCliente(str, enum.Enum):
+    importador = "importador"
+    distribuidor = "distribuidor"
+    supermercado = "supermercado"
+    mayorista = "mayorista"
+    exportador = "exportador"
+    otro = "otro"
+
+
+class EstadoOportunidad(str, enum.Enum):
+    prospecto = "prospecto"
+    contactado = "contactado"
+    propuesta_enviada = "propuesta_enviada"
+    negociacion = "negociacion"
+    ganada = "ganada"
+    perdida = "perdida"
+
+
+class EstadoPedido(str, enum.Enum):
+    borrador = "borrador"
+    confirmado = "confirmado"
+    en_proceso = "en_proceso"
+    despachado = "despachado"
+    entregado = "entregado"
+    cancelado = "cancelado"
+
+
+class TipoActividad(str, enum.Enum):
+    llamada = "llamada"
+    reunion = "reunion"
+    email = "email"
+    visita = "visita"
+    seguimiento = "seguimiento"
+    otro = "otro"
+
+
+class Cliente(Base):
+    """Compradores, importadores y distribuidores de fruta."""
+    __tablename__ = "clientes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    razon_social = Column(String(200), nullable=False, index=True)
+    nombre_contacto = Column(String(150))
+    tipo_cliente = Column(SAEnum(TipoCliente), nullable=False, default=TipoCliente.importador)
+    pais = Column(String(100))
+    ciudad = Column(String(100))
+    email = Column(String(120))
+    telefono = Column(String(50))
+    rut_tax_id = Column(String(50))
+    moneda = Column(String(10), default="USD")
+    notas = Column(Text)
+    activo = Column(Integer, default=1)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    oportunidades = relationship("OportunidadVenta", back_populates="cliente", cascade="all, delete-orphan")
+    pedidos = relationship("Pedido", back_populates="cliente", cascade="all, delete-orphan")
+    actividades = relationship("ActividadVenta", back_populates="cliente", cascade="all, delete-orphan")
+
+
+class OportunidadVenta(Base):
+    """Pipeline de ventas: oportunidades comerciales en distintas etapas."""
+    __tablename__ = "oportunidades_venta"
+
+    id = Column(Integer, primary_key=True, index=True)
+    cliente_id = Column(Integer, ForeignKey("clientes.id"), nullable=False)
+    titulo = Column(String(200), nullable=False)
+    especie = Column(String(100))
+    variedad = Column(String(100))
+    temporada = Column(String(20))
+    volumen_estimado_kg = Column(Float)
+    precio_estimado_usd = Column(Float)
+    valor_total_estimado = Column(Float)
+    estado = Column(SAEnum(EstadoOportunidad), nullable=False, default=EstadoOportunidad.prospecto)
+    fecha_inicio = Column(Date, nullable=False)
+    fecha_cierre_estimada = Column(Date)
+    probabilidad_pct = Column(Integer, default=50)
+    responsable = Column(String(150))
+    notas = Column(Text)
+    motivo_perdida = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    cliente = relationship("Cliente", back_populates="oportunidades")
+    pedidos = relationship("Pedido", back_populates="oportunidad")
+    actividades = relationship("ActividadVenta", back_populates="oportunidad")
+
+
+class Pedido(Base):
+    """Pedidos / contratos de venta de fruta."""
+    __tablename__ = "pedidos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    numero_pedido = Column(String(50), unique=True, index=True, nullable=False)
+    cliente_id = Column(Integer, ForeignKey("clientes.id"), nullable=False)
+    oportunidad_id = Column(Integer, ForeignKey("oportunidades_venta.id"), nullable=True)
+    estado = Column(SAEnum(EstadoPedido), nullable=False, default=EstadoPedido.borrador)
+    fecha_pedido = Column(Date, nullable=False)
+    fecha_entrega_estimada = Column(Date)
+    fecha_entrega_real = Column(Date)
+    incoterm = Column(String(20))
+    puerto_destino = Column(String(150))
+    moneda = Column(String(10), default="USD")
+    descuento_pct = Column(Float, default=0.0)
+    notas = Column(Text)
+    responsable = Column(String(150))
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    cliente = relationship("Cliente", back_populates="pedidos")
+    oportunidad = relationship("OportunidadVenta", back_populates="pedidos")
+    detalles = relationship("DetallePedido", back_populates="pedido", cascade="all, delete-orphan")
+
+
+class DetallePedido(Base):
+    """Líneas de detalle de cada pedido (especie/variedad/calibre)."""
+    __tablename__ = "detalles_pedido"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id"), nullable=False)
+    especie = Column(String(100), nullable=False)
+    variedad = Column(String(100))
+    calibre = Column(String(50))
+    cantidad_cajas = Column(Integer)
+    peso_neto_kg = Column(Float)
+    precio_unitario = Column(Float)
+    unidad_precio = Column(String(20), default="kg")
+    subtotal = Column(Float)
+    notas = Column(Text)
+
+    pedido = relationship("Pedido", back_populates="detalles")
+
+
+class ActividadVenta(Base):
+    """Registro de interacciones comerciales con clientes."""
+    __tablename__ = "actividades_venta"
+
+    id = Column(Integer, primary_key=True, index=True)
+    cliente_id = Column(Integer, ForeignKey("clientes.id"), nullable=False)
+    oportunidad_id = Column(Integer, ForeignKey("oportunidades_venta.id"), nullable=True)
+    tipo_actividad = Column(SAEnum(TipoActividad), nullable=False)
+    fecha = Column(Date, nullable=False)
+    asunto = Column(String(250), nullable=False)
+    descripcion = Column(Text)
+    resultado = Column(Text)
+    proximo_paso = Column(Text)
+    fecha_proximo_paso = Column(Date)
+    responsable = Column(String(150))
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    cliente = relationship("Cliente", back_populates="actividades")
+    oportunidad = relationship("OportunidadVenta", back_populates="actividades")
